@@ -2,9 +2,9 @@
 // gold thread, a hooded lantern-keeper, masked wardens and a marked exit.
 // The maze fills the left of the frame; hud.js owns the right panel.
 
-import { DIRS, cellKey } from './maze.js';
+import { DIRS, cellKey, findPath } from './maze.js';
 import { hashCell } from './random.js';
-import { closedSluiceEdges, sluiceState } from './world.js';
+import { closedSluiceEdges, sluiceState, nextObjective } from './world.js';
 
 export const VIEW_W = 1280;
 export const VIEW_H = 800;
@@ -52,10 +52,10 @@ export function drawScene(ctx, world, now) {
   }
   drawMazeFloor(ctx, v, L, pal);
   drawThread(ctx, v, L);
-  drawPickups(ctx, v, L, pal, now);
+  drawWalls(ctx, v, L, pal);
   drawSluices(ctx, v, L, pal);
   drawExit(ctx, v, L, pal, now);
-  drawWalls(ctx, v, L, pal);
+  drawPickups(ctx, v, L, pal, now);
   drawChalk(ctx, v, L);
   for (const w of v.wardens) drawWarden(ctx, v, L, w, now);
   drawKeeper(ctx, v, L, now);
@@ -104,10 +104,7 @@ function drawMazeFloor(ctx, v, L, pal) {
   const sx = L.mazeX + v.start.x * cell, sy = L.mazeY + v.start.y * cell;
   ctx.fillStyle = pal.accent + '33';
   rr(ctx, sx + 3, sy + 3, cell - 6, cell - 6, 6); ctx.fill();
-  ctx.fillStyle = pal.paper;
-  ctx.font = `700 ${Math.max(8, cell * 0.24)}px Georgia, serif`;
-  ctx.textAlign = 'center';
-  ctx.fillText('START', sx + cell * 0.9, sy - cell * 0.18);
+  // START label is drawn with the pickups, above the walls.
 }
 
 function drawThread(ctx, v, L) {
@@ -151,13 +148,61 @@ function drawKeyShape(ctx, cx, cy, s, now) {
 function drawPickups(ctx, v, L, pal, now) {
   const { cell } = L;
   const centre = (c) => [L.mazeX + (c.x + 0.5) * cell, L.mazeY + (c.y + 0.5) * cell];
-  for (const k of v.keys) {
-    if (k.taken) continue;
+  const objective = nextObjective(v);
+  // hunt order: greedy nearest-neighbour chain from the keeper, cached per cell
+  const cacheKey = `${v.player.x},${v.player.y},${v.keysHeld}`;
+  if (!v._orderCache || v._orderCache.key !== cacheKey) {
+    const order = new Map();
+    let cur = v.player;
+    const rest = v.keys.filter((k) => !k.taken);
+    let rank = v.keysHeld + 1;
+    while (rest.length) {
+      let bi = 0, bd = Infinity;
+      rest.forEach((k, i) => {
+        const d = (findPath(v.maze, cur.x, cur.y, k.x, k.y) || []).length;
+        if (d < bd) { bd = d; bi = i; }
+      });
+      const [picked] = rest.splice(bi, 1);
+      order.set(picked, rank++);
+      cur = picked;
+    }
+    v._orderCache = { key: cacheKey, order };
+  }
+  v.keys.forEach((k, i) => {
+    if (k.taken) return;
     const [cx, cy] = centre(k);
+    const isNext = objective.kind === 'key' && objective.target === k;
     const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, cell * 0.75);
     glow.addColorStop(0, '#ffd16655'); glow.addColorStop(1, 'transparent');
     ctx.fillStyle = glow; ctx.fillRect(cx - cell, cy - cell, cell * 2, cell * 2);
+    if (isNext) {
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy, cell * (0.52 + Math.sin(now * 4) * 0.06), 0, 7); ctx.stroke();
+    }
     drawKeyShape(ctx, cx, cy, cell * 0.62, now);
+    // numbered badge: which key this is in the hunt
+    const bx = cx + cell * 0.34, by = cy - cell * 0.34;
+    ctx.beginPath(); ctx.arc(bx, by, Math.max(9, cell * 0.24), 0, 7);
+    ctx.fillStyle = isNext ? '#ffd166' : '#39435c'; ctx.fill();
+    ctx.strokeStyle = '#10141f'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = isNext ? '#161a24' : '#e8e2d0';
+    ctx.font = `800 ${Math.max(10, cell * 0.3)}px Verdana, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(String(v._orderCache.order.get(k) || i + 1), bx, by + Math.max(10, cell * 0.3) * 0.36);
+  });
+  // gold chevron on the next corridor toward the objective
+  if (objective.next && v.state !== 'complete') {
+    const [nx, ny] = centre(objective.next);
+    const dx = objective.next.x - v.player.x, dy = objective.next.y - v.player.y;
+    ctx.save();
+    ctx.translate(nx, ny);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.fillStyle = '#ffd166';
+    ctx.strokeStyle = '#10141f'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cell * 0.26, 0); ctx.lineTo(-cell * 0.14, -cell * 0.2); ctx.lineTo(-cell * 0.14, cell * 0.2);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
   }
   for (const s of v.spools) {
     if (s.taken) continue;
@@ -192,6 +237,15 @@ function drawPickups(ctx, v, L, pal, now) {
     ctx.fillStyle = l.lit ? '#d8ffe9' : '#5a6a62';
     ctx.beginPath(); ctx.arc(cx, cy, cell * 0.13, 0, 7); ctx.fill();
   }
+  // START pill above the walls, clamped inside the maze
+  const sx = L.mazeX + v.start.x * cell, sy = L.mazeY + v.start.y * cell;
+  const labelX = Math.max(L.mazeX + cell * 0.78, sx + cell * 0.5);
+  ctx.font = `700 ${Math.max(9, cell * 0.26)}px Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#10141fd9';
+  rr(ctx, labelX - cell * 0.6, sy - cell * 0.5, cell * 1.2, cell * 0.4, 6); ctx.fill();
+  ctx.fillStyle = '#e8e2d0';
+  ctx.fillText('START', labelX, sy - cell * 0.21);
 }
 
 function drawSluices(ctx, v, L, pal) {
@@ -359,10 +413,12 @@ function drawWarden(ctx, v, L, w, now) {
     ctx.strokeStyle = '#15101f'; ctx.lineWidth = Math.max(1.2, cell * 0.035);
     ctx.beginPath(); ctx.arc(cx, cy - cell * 0.16, cell * 0.07, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
   }
-  ctx.fillStyle = stunned ? '#aef3ff' : '#ff6f91';
   ctx.font = `800 ${Math.max(9, cell * 0.26)}px Georgia, serif`;
   ctx.textAlign = 'center';
-  ctx.fillText(stunned ? 'STUNNED' : 'WARDEN', cx, cy + cell * 0.72);
+  ctx.strokeStyle = '#10141f'; ctx.lineWidth = 4;
+  ctx.strokeText(stunned ? 'STUNNED' : 'WARDEN', cx, cy + cell * 0.74);
+  ctx.fillStyle = stunned ? '#aef3ff' : '#ff6f91';
+  ctx.fillText(stunned ? 'STUNNED' : 'WARDEN', cx, cy + cell * 0.74);
 }
 
 function drawKeeper(ctx, v, L, now) {
@@ -413,9 +469,11 @@ function drawKeeper(ctx, v, L, now) {
   ctx.fillStyle = '#ffe9a8';
   ctx.beginPath(); ctx.arc(lx, ly, cell * 0.09 + Math.sin(now * 9) * cell * 0.012, 0, 7); ctx.fill();
   ctx.restore();
-  ctx.fillStyle = '#fff3c4';
   ctx.font = `800 ${Math.max(9, cell * 0.26)}px Georgia, serif`;
   ctx.textAlign = 'center';
+  ctx.strokeStyle = '#10141f'; ctx.lineWidth = 4;
+  ctx.strokeText('YOU', cx, cy - cell * 0.62);
+  ctx.fillStyle = '#fff3c4';
   ctx.fillText('YOU', cx, cy - cell * 0.62);
 }
 

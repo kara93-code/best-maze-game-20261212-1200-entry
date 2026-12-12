@@ -153,7 +153,7 @@ export function startVault(world, index) {
     flares: 2, chalks: 6, unravelStreak: 0, tangles: 0, catches: 0,
     flareUntil: 0, finished: null, autoPath: [],
   };
-  say(world, `${def.name} — find ${def.keys} keys, then the marked way out.`);
+  say(world, `${def.name} — NEXT key is ringed gold.`);
   return world.vault;
 }
 
@@ -178,6 +178,27 @@ export function exploredPercent(vault) {
 }
 
 // One cell step. Returns true when the step happened.
+// The one thing to do next, always: nearest untaken key by true corridor
+// distance, else the way out. Numbered so the objective, the key badge and
+// the chevron all name the same target.
+export function nextObjective(vault) {
+  const p = vault.player;
+  const rest = vault.keys.filter((k) => !k.taken);
+  if (!rest.length) {
+    const path = findPath(vault.maze, p.x, p.y, vault.exit.x, vault.exit.y) || [];
+    return { kind: 'exit', target: vault.exit, steps: Math.max(0, path.length - 1), next: path[1] || null, label: 'WAY OUT' };
+  }
+  let best = null;
+  for (const k of rest) {
+    const path = findPath(vault.maze, p.x, p.y, k.x, k.y) || [];
+    const steps = Math.max(0, path.length - 1);
+    if (!best || steps < best.steps) best = { kind: 'key', target: k, steps, next: path[1] || null };
+  }
+  best.number = vault.keysHeld + 1;
+  best.label = `KEY ${best.number}/${vault.def.keys}`;
+  return best;
+}
+
 export function stepPlayer(world, dirName) {
   const v = world.vault;
   if (!v || world.state !== 'playing' || v.player.moving) return false;
@@ -210,10 +231,10 @@ export function stepPlayer(world, dirName) {
     v.score += 2;
     if (v.unravelStreak === 6) {
       banner(world, `UNRAVELLED 6 CELLS`, `+6 THREAD paid back · thread ${v.thread}/${v.threadCap}`);
-      say(world, 'Unravelling pays: +1 thread per cell retraced.');
+      say(world, 'Unravelling pays +1 thread/cell.');
     }
   } else {
-    if (v.unravelStreak >= 3) say(world, `Unravelled ${v.unravelStreak} cells — thread paid back.`);
+    if (v.unravelStreak >= 3) say(world, `Unravelled ${v.unravelStreak} cells: thread back.`);
     v.unravelStreak = 0;
     if (isNewThread) {
       v.thread -= 1 + emberCost;

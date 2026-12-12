@@ -3,7 +3,7 @@
 // 12-vault campaign strip. No empty panel: every box carries a number.
 
 import { VAULTS, TOTALS, GAME_TITLE, GAME_TAGLINE } from './config.js';
-import { exploredPercent, formatTime } from './world.js';
+import { exploredPercent, formatTime, nextObjective } from './world.js';
 import { cellKey } from './maze.js';
 import { VIEW_W, VIEW_H } from './render.js';
 
@@ -101,7 +101,7 @@ function drawRunPanel(ctx, world, L, pal) {
   ctx.fillText(`${v.keysHeld} / ${v.def.keys}`, ix + iw, y + 2);
   y += 12;
   for (let i = 0; i < v.def.keys; i++) {
-    const kx = ix + 26 + i * 62;
+    const kx = ix + 24 + i * 54;
     ctx.strokeStyle = i < v.keysHeld ? '#ffd166' : '#4a5266';
     ctx.lineWidth = 5; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(kx, y + 16, 11, 0, 7); ctx.stroke();
@@ -117,7 +117,9 @@ function drawRunPanel(ctx, world, L, pal) {
   ctx.fillText(v.score.toLocaleString('en-US'), ix + iw, y + 24);
   ctx.font = '700 11px Verdana, sans-serif';
   ctx.fillStyle = pal.dim;
-  ctx.fillText('SCORE', ix + iw, y + 40);
+  ctx.textAlign = 'left';
+  ctx.fillText('SCORE', ix + iw - 104, y + 24);
+  ctx.textAlign = 'right';
   y += 54;
 
   // The map that fills as you go.
@@ -164,7 +166,7 @@ function drawRunPanel(ctx, world, L, pal) {
     ctx.fillStyle = entry.kind === 'danger' ? '#ff9d7a' : pal.paper;
     ctx.font = '600 12.5px Verdana, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(clip(entry.text, 40), ix + 12, y + 22 + i * 20);
+    ctx.fillText(clip(entry.text, 38), ix + 12, y + 22 + i * 20);
   });
   y += 76;
 
@@ -173,7 +175,7 @@ function drawRunPanel(ctx, world, L, pal) {
   VAULTS.forEach((def, i) => {
     const col = i % 6, row = Math.floor(i / 6);
     const cx = ix + 24 + col * ((iw - 40) / 5);
-    const cy = y + 16 + row * 40;
+    const cy = y + 15 + row * 36;
     const done = world.completed.has(i);
     const current = i === world.vaultIndex;
     const locked = i >= world.unlocked && !done && !current;
@@ -185,8 +187,8 @@ function drawRunPanel(ctx, world, L, pal) {
     ctx.font = '800 13px Verdana, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(done ? '✓' : String(i + 1), cx, cy + 5);
     ctx.fillStyle = pal.dim;
-    ctx.font = '600 8.5px Verdana, sans-serif';
-    ctx.fillText(clip(def.name, 8), cx, cy + 26);
+    ctx.font = '600 7.5px Verdana, sans-serif';
+    ctx.fillText(clip(def.name, 11), cx, cy + 23);
   });
 }
 
@@ -200,7 +202,7 @@ function drawMinimap(ctx, world, x, y, w, h, pal) {
   for (let cy = 0; cy < v.def.rows; cy++) for (let cx = 0; cx < v.def.cols; cx++) {
     const k = cellKey(cx, cy);
     const explored = v.explored.has(k);
-    ctx.fillStyle = explored ? pal.accent : '#1d2436';
+    ctx.fillStyle = explored ? pal.accent : ((cx + cy) % 2 ? '#232c42' : '#1a2133');
     ctx.globalAlpha = explored ? 0.85 : 1;
     ctx.fillRect(ox + cx * cell + 0.5, oy + cy * cell + 0.5, cell - 1, cell - 1);
   }
@@ -251,9 +253,10 @@ function drawBottomStrip(ctx, world, pal) {
   ctx.textAlign = 'left';
   ctx.fillStyle = pal.paper;
   ctx.font = '700 15.5px Verdana, sans-serif';
+  const next = nextObjective(v);
   const objective = v.keysHeld >= v.def.keys
-    ? 'OBJECTIVE: the way out is OPEN — reach the green arch.'
-    : `OBJECTIVE: find ${v.def.keys - v.keysHeld} more key${v.def.keys - v.keysHeld === 1 ? '' : 's'}, then reach the marked WAY OUT.`;
+    ? `OBJECTIVE: WAY OUT OPEN — follow the gold chevron, ${next.steps} steps to the green arch.`
+    : `OBJECTIVE: NEXT ${next.label} — follow the gold chevron, ${next.steps} steps · then the marked WAY OUT.`;
   ctx.fillText(objective, 44, 752);
   ctx.fillStyle = pal.dim;
   ctx.font = '600 13.5px Verdana, sans-serif';
@@ -261,7 +264,7 @@ function drawBottomStrip(ctx, world, pal) {
   ctx.textAlign = 'right';
   ctx.fillStyle = pal.accent;
   ctx.font = 'italic 700 14px Georgia, serif';
-  ctx.fillText(clip(v.act.lesson, 40), VIEW_W - 44, 752);
+  ctx.fillText('spool +30 thread · lantern = checkpoint · blue gate slams', VIEW_W - 44, 752);
   ctx.fillStyle = pal.dim;
   ctx.font = '600 12.5px Verdana, sans-serif';
   ctx.fillText(`tangles ${v.tangles} · catches ${v.catches} · chain ×${Math.max(1, v.chain)}`, VIEW_W - 44, 774);
@@ -329,7 +332,7 @@ export function panelHit(world, L, px, py) {
   for (let i = 0; i < VAULTS.length; i++) {
     const col = i % 6, row = Math.floor(i / 6);
     const cx = ix + 24 + col * ((iw - 40) / 5);
-    const cy = campaignY + 16 + row * 40;
+    const cy = campaignY + 15 + row * 36;
     if ((px - cx) ** 2 + (py - cy) ** 2 <= 18 ** 2) return `vault:${i}`;
   }
   return null;
