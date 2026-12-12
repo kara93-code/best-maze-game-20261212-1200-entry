@@ -1,5 +1,11 @@
 # THREADLIGHT — 12 vaults, 36 keys, 9 wardens, 1 way out
 
+[![make.fun · best-maze-game-20261212-1200](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+[![rank](https://make.fun/badge/best-maze-game-20261212-1200/kara93-code/best-maze-game-20261212-1200-entry/rank.svg)](https://make.fun/bounty/best-maze-game-20261212-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+[![reward](https://make.fun/badge/best-maze-game-20261212-1200/kara93-code/best-maze-game-20261212-1200-entry/reward.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+
+Entered in [Make the best maze game](https://make.fun/bounty/best-maze-game-20261212-1200) on make.fun.
+
 Every wrong turn burns thread. Backtrack your gold line and it pays you back.
 
 A complete maze game for desktop browser, played with keyboard and mouse,
