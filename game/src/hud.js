@@ -3,7 +3,7 @@
 // 12-vault campaign strip. No empty panel: every box carries a number.
 
 import { VAULTS, TOTALS, GAME_TITLE, GAME_TAGLINE } from './config.js';
-import { exploredPercent, formatTime, nextObjective } from './world.js';
+import { exploredPercent, formatTime } from './world.js';
 import { cellKey } from './maze.js';
 import { VIEW_W, VIEW_H } from './render.js';
 
@@ -202,7 +202,7 @@ function drawMinimap(ctx, world, x, y, w, h, pal) {
   for (let cy = 0; cy < v.def.rows; cy++) for (let cx = 0; cx < v.def.cols; cx++) {
     const k = cellKey(cx, cy);
     const explored = v.explored.has(k);
-    ctx.fillStyle = explored ? pal.accent : ((cx + cy) % 2 ? '#232c42' : '#1a2133');
+    ctx.fillStyle = explored ? pal.accent : '#1d2436';
     ctx.globalAlpha = explored ? 0.85 : 1;
     ctx.fillRect(ox + cx * cell + 0.5, oy + cy * cell + 0.5, cell - 1, cell - 1);
   }
@@ -253,10 +253,9 @@ function drawBottomStrip(ctx, world, pal) {
   ctx.textAlign = 'left';
   ctx.fillStyle = pal.paper;
   ctx.font = '700 15.5px Verdana, sans-serif';
-  const next = nextObjective(v);
   const objective = v.keysHeld >= v.def.keys
-    ? `OBJECTIVE: WAY OUT OPEN — follow the gold chevron, ${next.steps} steps to the green arch.`
-    : `OBJECTIVE: NEXT ${next.label} — follow the gold chevron, ${next.steps} steps · then the marked WAY OUT.`;
+    ? 'OBJECTIVE: the way out is OPEN — reach the green arch.'
+    : `OBJECTIVE: find ${v.def.keys - v.keysHeld} more key${v.def.keys - v.keysHeld === 1 ? '' : 's'}, then reach the marked WAY OUT.`;
   ctx.fillText(objective, 44, 752);
   ctx.fillStyle = pal.dim;
   ctx.font = '600 13.5px Verdana, sans-serif';
@@ -264,7 +263,7 @@ function drawBottomStrip(ctx, world, pal) {
   ctx.textAlign = 'right';
   ctx.fillStyle = pal.accent;
   ctx.font = 'italic 700 14px Georgia, serif';
-  ctx.fillText('spool +30 thread · lantern = checkpoint · blue gate slams', VIEW_W - 44, 752);
+  ctx.fillText(clip(v.act.lesson, 40), VIEW_W - 44, 752);
   ctx.fillStyle = pal.dim;
   ctx.font = '600 12.5px Verdana, sans-serif';
   ctx.fillText(`tangles ${v.tangles} · catches ${v.catches} · chain ×${Math.max(1, v.chain)}`, VIEW_W - 44, 774);

@@ -2,9 +2,9 @@
 // gold thread, a hooded lantern-keeper, masked wardens and a marked exit.
 // The maze fills the left of the frame; hud.js owns the right panel.
 
-import { DIRS, cellKey, findPath } from './maze.js';
+import { DIRS, cellKey } from './maze.js';
 import { hashCell } from './random.js';
-import { closedSluiceEdges, sluiceState, nextObjective } from './world.js';
+import { closedSluiceEdges, sluiceState } from './world.js';
 
 export const VIEW_W = 1280;
 export const VIEW_H = 800;
@@ -148,61 +148,13 @@ function drawKeyShape(ctx, cx, cy, s, now) {
 function drawPickups(ctx, v, L, pal, now) {
   const { cell } = L;
   const centre = (c) => [L.mazeX + (c.x + 0.5) * cell, L.mazeY + (c.y + 0.5) * cell];
-  const objective = nextObjective(v);
-  // hunt order: greedy nearest-neighbour chain from the keeper, cached per cell
-  const cacheKey = `${v.player.x},${v.player.y},${v.keysHeld}`;
-  if (!v._orderCache || v._orderCache.key !== cacheKey) {
-    const order = new Map();
-    let cur = v.player;
-    const rest = v.keys.filter((k) => !k.taken);
-    let rank = v.keysHeld + 1;
-    while (rest.length) {
-      let bi = 0, bd = Infinity;
-      rest.forEach((k, i) => {
-        const d = (findPath(v.maze, cur.x, cur.y, k.x, k.y) || []).length;
-        if (d < bd) { bd = d; bi = i; }
-      });
-      const [picked] = rest.splice(bi, 1);
-      order.set(picked, rank++);
-      cur = picked;
-    }
-    v._orderCache = { key: cacheKey, order };
-  }
-  v.keys.forEach((k, i) => {
-    if (k.taken) return;
+  for (const k of v.keys) {
+    if (k.taken) continue;
     const [cx, cy] = centre(k);
-    const isNext = objective.kind === 'key' && objective.target === k;
     const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, cell * 0.75);
     glow.addColorStop(0, '#ffd16655'); glow.addColorStop(1, 'transparent');
     ctx.fillStyle = glow; ctx.fillRect(cx - cell, cy - cell, cell * 2, cell * 2);
-    if (isNext) {
-      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(cx, cy, cell * (0.52 + Math.sin(now * 4) * 0.06), 0, 7); ctx.stroke();
-    }
     drawKeyShape(ctx, cx, cy, cell * 0.62, now);
-    // numbered badge: which key this is in the hunt
-    const bx = cx + cell * 0.34, by = cy - cell * 0.34;
-    ctx.beginPath(); ctx.arc(bx, by, Math.max(9, cell * 0.24), 0, 7);
-    ctx.fillStyle = isNext ? '#ffd166' : '#39435c'; ctx.fill();
-    ctx.strokeStyle = '#10141f'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = isNext ? '#161a24' : '#e8e2d0';
-    ctx.font = `800 ${Math.max(10, cell * 0.3)}px Verdana, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.fillText(String(v._orderCache.order.get(k) || i + 1), bx, by + Math.max(10, cell * 0.3) * 0.36);
-  });
-  // gold chevron on the next corridor toward the objective
-  if (objective.next && v.state !== 'complete') {
-    const [nx, ny] = centre(objective.next);
-    const dx = objective.next.x - v.player.x, dy = objective.next.y - v.player.y;
-    ctx.save();
-    ctx.translate(nx, ny);
-    ctx.rotate(Math.atan2(dy, dx));
-    ctx.fillStyle = '#ffd166';
-    ctx.strokeStyle = '#10141f'; ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cell * 0.26, 0); ctx.lineTo(-cell * 0.14, -cell * 0.2); ctx.lineTo(-cell * 0.14, cell * 0.2);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.restore();
   }
   for (const s of v.spools) {
     if (s.taken) continue;
